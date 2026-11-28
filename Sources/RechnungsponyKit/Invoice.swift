@@ -96,7 +96,7 @@ public struct LineItem: Codable, Equatable, Sendable {
     public var unitCode: String
     /// Anzeige im PDF, z. B. "Std."
     public var unitLabel: String
-    /// Nettopreis je Einheit
+    /// Preis je Einheit: netto, bei einer Rechnung mit Bruttopreisen (`Invoice.pricesIncludeVAT`) brutto
     public var unitPrice: Decimal
     /// Umsatzsteuersatz in Prozent, z. B. 19
     public var vatRate: Decimal
@@ -159,6 +159,7 @@ public struct LineItem: Codable, Equatable, Sendable {
         return text.isEmpty ? nil : text
     }
 
+    /// Menge × Preis, auf Cent gerundet. Netto, bei einer Rechnung mit Bruttopreisen brutto.
     public var lineTotal: Decimal { (quantity * unitPrice).rounded2() }
 }
 
@@ -208,6 +209,16 @@ public struct Invoice: Codable, Equatable, Sendable {
     public var cancelsNumber: String?
     /// Rechnungsdatum der stornierten Rechnung (BT-26)
     public var cancelsDate: Date?
+    /// Gespeichert nur, wenn gesetzt; ältere Rechnungen ohne Angabe haben Nettopreise (siehe `pricesIncludeVAT`)
+    private var grossPrices: Bool?
+
+    /// Die Preise der Positionen sind Bruttopreise (Rechnung an Privatkunden). Die Umsatzsteuer wird dann je
+    /// Steuersatz aus der Bruttosumme herausgerechnet, sodass der Endbetrag genau der Summe der Bruttopreise
+    /// entspricht. Solche Rechnungen gibt es nur als PDF: `CIIWriter` schreibt für sie keine E-Rechnung.
+    public var pricesIncludeVAT: Bool {
+        get { grossPrices == true }
+        set { grossPrices = newValue ? true : nil }
+    }
 
     /// Stornorechnung (Gutschrift zu einer eigenen Rechnung, positive Beträge)
     public var isCancellation: Bool { cancelsNumber != nil }
@@ -240,7 +251,8 @@ public struct Invoice: Codable, Equatable, Sendable {
         projectName: String? = nil,
         paymentDueDays: Int? = nil,
         cancelsNumber: String? = nil,
-        cancelsDate: Date? = nil
+        cancelsDate: Date? = nil,
+        pricesIncludeVAT: Bool = false
     ) {
         self.number = number
         self.issueDate = issueDate
@@ -267,13 +279,19 @@ public struct Invoice: Codable, Equatable, Sendable {
         self.paymentDueDays = paymentDueDays
         self.cancelsNumber = cancelsNumber
         self.cancelsDate = cancelsDate
+        self.grossPrices = pricesIncludeVAT ? true : nil
     }
 
     public var netTotal: Decimal {
-        items.reduce(Decimal(0)) { $0 + $1.lineTotal }
+        if pricesIncludeVAT {
+            return vatBreakdown.reduce(Decimal(0)) { $0 + $1.basis }
+        }
+        return items.reduce(Decimal(0)) { $0 + $1.lineTotal }
     }
 
-    /// Steuerzusammenfassung (BG-23): je Kategorie, Satz und Befreiungsgrund eine Zeile, nach Satz sortiert
+    /// Steuerzusammenfassung (BG-23): je Kategorie, Satz und Befreiungsgrund eine Zeile, nach Satz sortiert.
+    /// Bei Nettopreisen ist die Steuer Basis × Satz; bei Bruttopreisen wird sie aus der Bruttosumme der Gruppe
+    /// herausgerechnet (Brutto × Satz / (100 + Satz), kaufmännisch gerundet) und die Basis ist Brutto − Steuer.
     public var vatBreakdown: [VATBreakdown] {
         struct Key: Hashable { var category: TaxCategory; var rate: Decimal; var reason: String? }
         let keys = Set(items.map { Key(category: $0.taxCategory, rate: $0.effectiveVATRate, reason: $0.trimmedExemptionReason) })
@@ -283,10 +301,18 @@ public struct Invoice: Codable, Equatable, Sendable {
             return (lhs.reason ?? "") < (rhs.reason ?? "")
         }
         return sorted.map { key in
-            let basis = items
+            let sum = items
                 .filter { $0.taxCategory == key.category && $0.effectiveVATRate == key.rate && $0.trimmedExemptionReason == key.reason }
                 .reduce(Decimal(0)) { $0 + $1.lineTotal }
-            let tax = (basis * key.rate / 100).rounded2()
+            let basis: Decimal
+            let tax: Decimal
+            if pricesIncludeVAT {
+                tax = (sum * key.rate / (100 + key.rate)).rounded2()
+                basis = sum - tax
+            } else {
+                basis = sum
+                tax = (sum * key.rate / 100).rounded2()
+            }
             return VATBreakdown(category: key.category, exemptionReason: key.reason, rate: key.rate, basis: basis, tax: tax)
         }
     }

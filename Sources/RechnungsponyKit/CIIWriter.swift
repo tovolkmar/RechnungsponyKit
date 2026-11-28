@@ -351,6 +351,7 @@ public struct CIIWriter {
     }
 
     private func validate(_ invoice: Invoice, profile: EInvoiceProfile) throws {
+        if invoice.pricesIncludeVAT { throw InvoiceError.unsupported("E-Rechnung mit Bruttopreisen (Rechnung an Privatkunden, nur als PDF)") }
         if invoice.items.isEmpty { throw InvoiceError.missingField("Rechnungspositionen") }
         if nonEmpty(invoice.seller.vatID) == nil && nonEmpty(invoice.seller.taxNumber) == nil { throw InvoiceError.unsupported("Verkäufer ohne USt-IdNr. (Steuernummer, Kleinunternehmer)") }
         if let debit = invoice.directDebit {

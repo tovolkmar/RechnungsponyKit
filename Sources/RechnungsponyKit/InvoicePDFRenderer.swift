@@ -97,9 +97,9 @@ public struct InvoicePDFRenderer {
         text(ctx, "Pos.", x: colPos, top: top, size: 9, bold: true)
         text(ctx, "Beschreibung", x: colName, top: top, size: 9, bold: true)
         text(ctx, "Menge", x: colQty, top: top, size: 9, bold: true, align: .right)
-        text(ctx, "Einzelpreis", x: colPrice, top: top, size: 9, bold: true, align: .right)
+        text(ctx, invoice.pricesIncludeVAT ? "Preis brutto" : "Einzelpreis", x: colPrice, top: top, size: 9, bold: true, align: .right)
         text(ctx, "USt", x: colVat, top: top, size: 9, bold: true, align: .right)
-        text(ctx, "Summe", x: colTotal, top: top, size: 9, bold: true, align: .right)
+        text(ctx, invoice.pricesIncludeVAT ? "Brutto" : "Summe", x: colTotal, top: top, size: 9, bold: true, align: .right)
         line(ctx, from: left, to: right, top: top + 6)
 
         top += 22
