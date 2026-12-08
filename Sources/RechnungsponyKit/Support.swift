@@ -64,6 +64,11 @@ enum Format {
         string(v, minFraction: 0, maxFraction: 4, locale: posix, grouping: false)
     }
 
+    /// "95.00" oder "0.1250" für XML: Einzelpreise dürfen mehr als zwei Nachkommastellen haben
+    static func xmlPrice(_ v: Decimal) -> String {
+        string(v, minFraction: 2, maxFraction: 4, locale: posix, grouping: false)
+    }
+
     /// "19.00" für XML
     static func xmlPercent(_ v: Decimal) -> String {
         string(v, minFraction: 2, maxFraction: 2, locale: posix, grouping: false)

@@ -13,6 +13,9 @@ public struct Party: Codable, Equatable, Sendable {
     public var contactPhone: String?
     /// Elektronische Adresse (BT-34 / BT-49); Standard ist die E-Mail-Adresse
     public var electronicAddress: String?
+    /// Schema der elektronischen Adresse nach der Codeliste EAS (BT-34-1 / BT-49-1), z. B. "9930" (USt-IdNr.) oder
+    /// "0204" (Leitweg-ID); ohne Angabe gilt "EM" (E-Mail)
+    public var electronicAddressScheme: String?
     /// Steuernummer (Schema "FC"), zusätzlich oder statt der USt-IdNr.
     public var taxNumber: String?
     /// Freitext zum Verkäufer (BT-33), z. B. Register- und Geschäftsführerangaben
@@ -29,6 +32,7 @@ public struct Party: Codable, Equatable, Sendable {
         contactName: String? = nil,
         contactPhone: String? = nil,
         electronicAddress: String? = nil,
+        electronicAddressScheme: String? = nil,
         taxNumber: String? = nil,
         legalNote: String? = nil
     ) {
@@ -42,6 +46,7 @@ public struct Party: Codable, Equatable, Sendable {
         self.contactName = contactName
         self.contactPhone = contactPhone
         self.electronicAddress = electronicAddress
+        self.electronicAddressScheme = electronicAddressScheme
         self.taxNumber = taxNumber
         self.legalNote = legalNote
     }

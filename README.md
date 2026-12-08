@@ -10,6 +10,7 @@ Swift-Paket zum Erzeugen und Lesen von **E-Rechnungen** nach EN 16931: **ZUGFeRD
 
 - `Invoice`: Rechnungsmodell (Beträge als `Decimal`, kaufmännisch gerundet), Steuerkategorien S, Z und E, abweichende Lieferanschrift (BG-13), SEPA-Lastschrift (BG-19), Leistungszeitraum je Position (BG-26)
 - `CIIWriter`: schreibt das CII-XML als Profil EN 16931 (`.zugferdEN16931`) oder `.xrechnung` (inkl. BT-23)
+- `UBLWriter`: schreibt die Rechnung als UBL 2.1 nach Peppol BIS Billing 3.0 (`Invoice`, bei Stornorechnungen `CreditNote`), mit Anlagen (BG-24). Käufer und Verkäufer brauchen eine Peppol-Kennung (`Party.electronicAddress` mit `electronicAddressScheme`, z. B. `0204` für die Leitweg-ID; ein deutscher Verkäufer ohne Angabe nimmt seine USt-IdNr. als `9930`). `documentTypeID(for:)` liefert die Dokumenttyp-Kennung für den Versand. Gegen das UBL-2.1-Schema, Mustang (EN 16931) und das Peppol-Schematron (3.0.22 und 3.1.0) geprüft
 - `EInvoiceReader`: liest ZUGFeRD-PDFs und XML-Dateien ein
 - `PDFA3Packer`: bettet das XML in ein PDF ein und erzeugt PDF/A-3u-Metadaten (XMP)
 - `InvoicePDFRenderer`: einfaches A4-Rechnungs-PDF zum Ausprobieren; für echte Rechnungen nimmst du dein eigenes Layout

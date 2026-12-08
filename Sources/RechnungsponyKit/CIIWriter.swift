@@ -329,7 +329,8 @@ public struct CIIWriter {
 
         // Elektronische Adresse (BT-34 / BT-49), Schema "EM" = E-Mail
         x.open("ram:URIUniversalCommunication")
-        x.leaf("ram:URIID", nonEmpty(party.electronicAddress) ?? party.email, attrs: ["schemeID=\"EM\""])
+        x.leaf("ram:URIID", nonEmpty(party.electronicAddress) ?? party.email,
+               attrs: ["schemeID=\"\(XML.escape(nonEmpty(party.electronicAddressScheme) ?? "EM"))\""])
         x.close("ram:URIUniversalCommunication")
 
         if let vatID = nonEmpty(party.vatID) {
@@ -351,6 +352,19 @@ public struct CIIWriter {
     }
 
     private func validate(_ invoice: Invoice, profile: EInvoiceProfile) throws {
+        try EInvoicePreconditions.validate(invoice)
+        if profile == .xrechnung {
+            // Zusätzliche Geschäftsregeln der XRechnung (BR-DE-*)
+            if (invoice.buyerReference ?? "").isEmpty { throw InvoiceError.missingField("Käuferreferenz / Leitweg-ID (BT-10)") }
+            if (invoice.seller.contactName ?? "").isEmpty { throw InvoiceError.missingField("Ansprechpartner des Verkäufers (BG-6)") }
+            if (invoice.seller.contactPhone ?? "").isEmpty { throw InvoiceError.missingField("Telefon des Verkäufers (BT-42)") }
+        }
+    }
+}
+
+/// Voraussetzungen, die jede E-Rechnung aus Rechnungspony erfüllen muss, gleich in welcher Syntax (CII oder UBL)
+enum EInvoicePreconditions {
+    static func validate(_ invoice: Invoice) throws {
         if invoice.pricesIncludeVAT { throw InvoiceError.unsupported("E-Rechnung mit Bruttopreisen (Rechnung an Privatkunden, nur als PDF)") }
         if invoice.items.isEmpty { throw InvoiceError.missingField("Rechnungspositionen") }
         if nonEmpty(invoice.seller.vatID) == nil && nonEmpty(invoice.seller.taxNumber) == nil { throw InvoiceError.unsupported("Verkäufer ohne USt-IdNr. (Steuernummer, Kleinunternehmer)") }
@@ -370,12 +384,11 @@ public struct CIIWriter {
                 throw InvoiceError.missingField("Befreiungsgrund (BT-120) für „\(item.name)“")
             }
         }
-        if profile == .xrechnung {
-            // Zusätzliche Geschäftsregeln der XRechnung (BR-DE-*)
-            if (invoice.buyerReference ?? "").isEmpty { throw InvoiceError.missingField("Käuferreferenz / Leitweg-ID (BT-10)") }
-            if (invoice.seller.contactName ?? "").isEmpty { throw InvoiceError.missingField("Ansprechpartner des Verkäufers (BG-6)") }
-            if (invoice.seller.contactPhone ?? "").isEmpty { throw InvoiceError.missingField("Telefon des Verkäufers (BT-42)") }
-        }
+    }
+
+    static func nonEmpty(_ s: String?) -> String? {
+        guard let s, !s.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        return s
     }
 }
 
