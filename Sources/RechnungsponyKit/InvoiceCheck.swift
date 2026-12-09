@@ -18,6 +18,15 @@ public struct InvoiceIssue: Equatable, Identifiable, Sendable {
 /// Fehler würden im Validator scheitern oder eine unbrauchbare Rechnung ergeben,
 /// Hinweise sind Auffälligkeiten, die man bewusst bestätigen kann.
 public enum InvoiceCheck {
+    /// Elektronische Adresse vorhanden: eine Adresse mit anderem Schema als E-Mail (z. B. Peppol-ID) genügt,
+    /// sonst muss eine gültige E-Mail da sein.
+    private static func hasElectronicAddress(_ party: Party) -> Bool {
+        let address = (party.electronicAddress ?? "").trimmingCharacters(in: .whitespaces)
+        let scheme = (party.electronicAddressScheme ?? "").trimmingCharacters(in: .whitespaces).uppercased()
+        if !address.isEmpty, !scheme.isEmpty, scheme != "EM" { return true }
+        return EmailCheck.looksValid(address) || EmailCheck.looksValid(party.email)
+    }
+
     public static func issues(
         for invoice: Invoice,
         isReceivedCredit: Bool = false,
@@ -33,7 +42,7 @@ public enum InvoiceCheck {
             let s = invoice.seller
             if blank(s.name) { error("Absender: Name fehlt.") }
             if blank(s.street) || blank(s.postalCode) || blank(s.city) { error("Absender: Die Anschrift ist unvollständig.") }
-            if !EmailCheck.looksValid(s.email) { error("Absender: Es fehlt eine gültige E-Mail-Adresse (wird als elektronische Adresse benötigt).") }
+            if !hasElectronicAddress(s) { error("Absender: Es fehlt eine gültige E-Mail-Adresse (wird als elektronische Adresse benötigt).") }
             if blank(s.vatID) && blank(s.taxNumber) { error("Absender: USt-IdNr. oder Steuernummer fehlt.") }
             switch VATIDCheck.check(s.vatID ?? "") {
             case .invalidFormat: error("Absender: Die USt-IdNr. hat nicht das Format DE plus 9 Ziffern.")
@@ -59,7 +68,7 @@ public enum InvoiceCheck {
             if blank(b.name) { error("Kunde: Name fehlt.") }
             if blank(b.street) || blank(b.postalCode) || blank(b.city) { error("Kunde: Die Anschrift ist unvollständig.") }
             if b.countryCode.trimmingCharacters(in: .whitespaces).count != 2 { error("Kunde: Der Ländercode muss zwei Buchstaben haben, z. B. DE.") }
-            if !EmailCheck.looksValid(b.electronicAddress ?? "") && !EmailCheck.looksValid(b.email) {
+            if !hasElectronicAddress(b) {
                 error("Kunde: Es fehlt eine gültige E-Mail-Adresse (wird als elektronische Adresse benötigt).")
             }
             switch VATIDCheck.check(b.vatID ?? "") {
@@ -78,6 +87,15 @@ public enum InvoiceCheck {
                 }
                 if blank(invoice.seller.contactName) { error("XRechnung: Im Absenderprofil fehlt der Ansprechpartner (BG-6).") }
                 if blank(invoice.seller.contactPhone) { error("XRechnung: Im Absenderprofil fehlt die Telefonnummer (BT-42).") }
+            }
+
+            // Peppol (BR-DE-2/5/6/7, Regel DE-R-002): Ein deutscher Verkäufer braucht Ansprechpartner, Telefon und E-Mail.
+            // Zusammen mit XRechnung ist das oben schon abgedeckt.
+            if invoice.preferredProfile != .xrechnung, invoice.seller.countryCode.uppercased() == "DE",
+               !blank(b.electronicAddress), !blank(b.electronicAddressScheme), b.electronicAddressScheme?.uppercased() != "EM" {
+                if blank(invoice.seller.contactName) { error("Peppol: Im Absenderprofil fehlt der Ansprechpartner (BG-6, Regel DE-R-002).") }
+                if blank(invoice.seller.contactPhone) { error("Peppol: Im Absenderprofil fehlt die Telefonnummer (BT-42, Regel DE-R-002).") }
+                if !EmailCheck.looksValid(invoice.seller.email) { error("Peppol: Im Absenderprofil fehlt die E-Mail-Adresse (BT-43, Regel DE-R-002).") }
             }
 
             // BG-13: Der Ländercode der Lieferanschrift ist Pflicht (BT-80)

@@ -39,6 +39,31 @@ final class InvoiceCheckTests: XCTestCase {
         XCTAssertTrue(e.contains { $0.contains("IBAN") })
     }
 
+    func testPeppolAddressReplacesEmail() {
+        var inv = SampleInvoice.make()
+        inv.buyer.email = ""
+        inv.buyer.electronicAddress = "DE123456789"
+        inv.buyer.electronicAddressScheme = "9930"
+        XCTAssertFalse(errors(inv).contains { $0.contains("Kunde") && $0.contains("E-Mail") })
+        inv.buyer.electronicAddressScheme = nil
+        XCTAssertTrue(errors(inv).contains { $0.contains("Kunde") && $0.contains("E-Mail") })
+    }
+
+    func testPeppolNeedsSellerContactForGermanSeller() {
+        var inv = SampleInvoice.make()
+        inv.buyerReference = nil
+        inv.buyer.electronicAddress = "DE123456788"
+        inv.buyer.electronicAddressScheme = "9930"
+        inv.seller.contactName = nil
+        inv.seller.contactPhone = nil
+        let e = errors(inv)
+        XCTAssertTrue(e.contains { $0.contains("DE-R-002") && $0.contains("Ansprechpartner") })
+        XCTAssertTrue(e.contains { $0.contains("DE-R-002") && $0.contains("Telefon") })
+        // Ohne Peppol-Adresse beim Käufer kein Fehler
+        inv.buyer.electronicAddressScheme = "EM"
+        XCTAssertFalse(errors(inv).contains { $0.contains("DE-R-002") })
+    }
+
     func testTaxNumberReplacesVatID() {
         var inv = SampleInvoice.make()
         inv.seller.vatID = nil
